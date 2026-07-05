@@ -1,0 +1,22 @@
+services:
+  jobs:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      HEALTHCHECK_URL_DOCS: ${HEALTHCHECK_URL_DOCS}
+      HEALTHCHECK_URL_PHOTOS: ${HEALTHCHECK_URL_PHOTOS}
+      HEALTHCHECK_URL_BACKUP: ${HEALTHCHECK_URL_BACKUP}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD}
+      B2_ACCOUNT_ID: ${B2_ACCOUNT_ID}
+      B2_ACCOUNT_KEY: ${B2_ACCOUNT_KEY}
+    volumes:
+      - ./crontab:/app/crontab:ro
+      - ./backup.sh:/app/backup.sh:ro
+      # rclone.conf with the Nextcloud WebDAV remote lives here, outside git
+      - ${APPDATA}/rclone:/root/.config/rclone
+      - ${SHARES_ROOT}/scans:/data/scans:ro
+      - ${SHARES_ROOT}/documents-mirror:/data/documents-mirror
+      - ${IMMICH_LIBRARY}:/data/photos:ro
+      - ${APPDATA}:/data/appdata:ro

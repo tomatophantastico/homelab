@@ -1,0 +1,8 @@
+# min hour dom mon dow  command
+# nightly pull: Nextcloud documents tree -> local mirror (backup source, read-only Samba share)
+0 2 * * * rclone sync nextcloud:Documents /data/documents-mirror && curl -fsS "$HEALTHCHECK_URL_DOCS"
+# nightly push: Immich family library -> Nextcloud folder view (one-way, access not backup)
+# TODO: narrow source to the family account subtree, e.g. /data/photos/library/<family-label>
+0 3 * * * rclone sync /data/photos/library nextcloud:Photos && curl -fsS "$HEALTHCHECK_URL_PHOTOS"
+# nightly restic backup -> Backblaze B2
+0 4 * * * /app/backup.sh

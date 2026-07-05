@@ -1,0 +1,40 @@
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    network_mode: host # mDNS discovery (Sonos, ESPHome streamer, Shelly)
+    volumes:
+      - ${APPDATA}/homeassistant:/config
+    environment:
+      TZ: ${TZ}
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "1883:1883" # HA runs on the host network, so the broker port must be published
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ${APPDATA}/mosquitto:/mosquitto/data
+
+  zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:2
+    restart: unless-stopped
+    ports:
+      - "8081:8080" # frontend
+    volumes:
+      - ${APPDATA}/zigbee2mqtt:/app/data
+    environment:
+      TZ: ${TZ}
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
+    # TODO: uncomment once the adapter's stable device path is known
+    # devices:
+    #   - /dev/serial/by-id/<zigbee-adapter>:/dev/ttyACM0
+
+  music-assistant:
+    image: ghcr.io/music-assistant/server:latest
+    restart: unless-stopped
+    network_mode: host # Sonos/AirPlay discovery
+    volumes:
+      - ${APPDATA}/music-assistant:/data
+      - ${MEDIA_ROOT}/music:/media/music:ro

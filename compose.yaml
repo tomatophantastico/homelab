@@ -1,0 +1,8 @@
+name: homelab
+
+include:
+  - stacks/home-automation/compose.yaml
+  - stacks/photos/compose.yaml
+  - stacks/media/compose.yaml
+  - stacks/documents/compose.yaml
+  - stacks/jobs/compose.yaml

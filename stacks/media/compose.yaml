@@ -1,0 +1,40 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    devices:
+      - /dev/dri:/dev/dri # N150 QuickSync transcoding
+    volumes:
+      - ${APPDATA}/jellyfin:/config
+      - ${APPDATA}/jellyfin-cache:/cache
+      - ${MEDIA_ROOT}/video:/media:ro
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    restart: unless-stopped
+    ports:
+      - "8989:8989"
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/sonarr:/config
+      # one mount covering video/ and downloads/ so imports are hardlinks, not copies
+      - ${MEDIA_ROOT}:/media
+
+  sabnzbd:
+    image: lscr.io/linuxserver/sabnzbd:latest
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/sabnzbd:/config
+      # same mount as sonarr; set download dir to /media/downloads
+      - ${MEDIA_ROOT}:/media

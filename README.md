@@ -13,8 +13,32 @@ Decision: Debian stable + Docker Compose, all service definitions in this repo.
 - host-level setup (packages, mounts, WireGuard) is scripted in this repo so the box is reproducible
 - OS updates via unattended-upgrades
 - Home Assistant runs as a container; Zigbee2MQTT and MQTT broker as separate containers
-- scheduled jobs (rclone syncs, restic backup) run in a small supercronic-based jobs container in the compose stack — crontab and rclone config live in this repo; supercronic skips a run if the previous one is still going (no overlap)
+- scheduled jobs (rclone syncs, restic backup) run in a small supercronic-based jobs container in the compose stack — the crontab lives in this repo, the rclone config (credentials) in appdata; supercronic skips a run if the previous one is still going (no overlap)
 - disaster recovery: reinstall Debian, run bootstrap script, `docker compose up`, restore volumes from backup
+
+## Repository Layout
+
+Installation walkthrough: see [INSTALL.md](INSTALL.md).
+
+```
+compose.yaml            # root project: include of all stacks
+.env                    # secrets & host paths (gitignored, documented in .env.example)
+bootstrap/setup.sh      # host bootstrap: docker, unattended-upgrades, data dirs
+stacks/
+  home-automation/      # Home Assistant, Mosquitto, Zigbee2MQTT, Music Assistant
+  photos/               # Immich
+  media/                # Jellyfin, Sonarr, SABnzbd
+  documents/            # Samba (scans share, documents mirror)
+  jobs/                 # supercronic container: rclone syncs, restic backup
+```
+
+Rationale:
+
+- single Compose project split per domain via `include:` — one `docker compose up -d` (keeps disaster recovery a one-liner), service-name DNS between stack services, but small navigable per-domain files instead of one monolith or N independent projects with external-network plumbing; exception: Home Assistant and Music Assistant use host networking for device discovery (mDNS) and reach the broker via its published port
+- on the server the checkout lives at `/opt/homelab` (recommendation): config/code under `/opt`, restored via `git clone`; state under `/srv`, restored via restic; secrets in `.env`, restored from the password manager
+- the repo holds configuration only; runtime state is bind-mounted under `/srv`: `appdata/` (service state, backed up), `photos/` (Immich library, backed up), `shares/` (scans + documents mirror, backed up), `media/` (USB HDD, expendable)
+- secrets live only in the gitignored `.env`; `.env.example` documents every variable
+- per-domain files over per-service folders: services in a domain share volumes and context, and 5 files navigate better than 12 folders
 
 ## Hardware
 
@@ -49,11 +73,11 @@ Proposal
 - config resides in GitHub
 - sync to the Hetzner Nextcloud instance
 - encrypted backup to Backblaze B2 (existing account)
-- failure notification: dead-man's switch via Healthchecks.io — the backup job pings on success, a missed ping alerts by mail/push (catches dead host and never-ran jobs; external, zero maintenance)
+- failure notification: dead-man's switch via Healthchecks.io — every scheduled job pings its own check on success, a missed ping alerts by mail/push (catches dead host and never-ran jobs; external, zero maintenance)
 
 ## Local Storage Definitions
 
-- large, expendable content storage (i.e. the videos) can be spilled to larger external USB HDD
+- large, expendable content storage (videos, music, downloads) can be spilled to larger external USB HDD
 
 ## Services
 
@@ -96,7 +120,7 @@ additionally ~100 GB of audio collection
 - Jellyfin serves the video library (serving only, no downloading)
 - Sonarr manages series and hands downloads to SABnzbd (Usenet; requires a paid Usenet provider and an indexer account)
 - video library lives on the external USB HDD, explicitly not backed up
-- file serving via Samba (also the scanner's SMB target)
+- Samba shares: scans (rw, also the scanner's SMB target) and documents mirror (ro) — video is served by Jellyfin only
 
 ### User management
 

@@ -1,0 +1,17 @@
+services:
+  samba:
+    image: ghcr.io/servercontainers/samba:latest
+    restart: unless-stopped
+    ports:
+      - "445:445"
+    environment:
+      TZ: ${TZ}
+      ACCOUNT_family: ${SAMBA_PASSWORD}
+      UID_family: ${PUID}
+      # scanner target + fresh-scan access, read-write
+      SAMBA_VOLUME_CONFIG_scans: "[scans]; path=/shares/scans; valid users = family; guest ok = no; read only = no; browseable = yes"
+      # nightly Nextcloud mirror, read-only by design
+      SAMBA_VOLUME_CONFIG_documents: "[documents]; path=/shares/documents; valid users = family; guest ok = no; read only = yes; browseable = yes"
+    volumes:
+      - ${SHARES_ROOT}/scans:/shares/scans
+      - ${SHARES_ROOT}/documents-mirror:/shares/documents
