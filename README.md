@@ -23,6 +23,7 @@ Installation walkthrough: see [INSTALL.md](INSTALL.md).
 ```
 compose.yaml            # root project: include of all stacks
 .env                    # secrets & host paths (gitignored, documented in .env.example)
+Taskfile.yml            # workstation tasks: push-and-start deploy, bump-immich
 bootstrap/setup.sh      # host bootstrap: docker, unattended-upgrades, data dirs
 stacks/
   home-automation/      # Home Assistant, Mosquitto, Zigbee2MQTT, Music Assistant
@@ -30,19 +31,20 @@ stacks/
   media/                # Jellyfin, Sonarr, SABnzbd
   documents/            # Samba (scans share, documents mirror)
   jobs/                 # supercronic container: rclone syncs, restic backup
+  dashboard/            # static landing page linking all services
 ```
 
 Rationale:
 
-- single Compose project split per domain via `include:` — one `docker compose up -d` (keeps disaster recovery a one-liner), service-name DNS between stack services, but small navigable per-domain files instead of one monolith or N independent projects with external-network plumbing; exception: Home Assistant and Music Assistant use host networking for device discovery (mDNS) and reach the broker via its published port
+- single Compose project split per domain via `include:` — one `docker compose up -d` (keeps disaster recovery a one-liner), service-name DNS between stack services, but small navigable per-domain files instead of one monolith or N independent projects with external-network plumbing; exception: Home Assistant, Music Assistant, and Samba use host networking for discovery protocols (mDNS/WS-Discovery); HA reaches the broker via its published port
 - on the server the checkout lives at `/opt/homelab` (recommendation): config/code under `/opt`, restored via `git clone`; state under `/srv`, restored via restic; secrets in `.env`, restored from the password manager
-- the repo holds configuration only; runtime state is bind-mounted under `/srv`: `appdata/` (service state, backed up), `photos/` (Immich library, backed up), `shares/` (scans + documents mirror, backed up), `media/` (USB HDD, expendable)
+- the repo holds configuration only; runtime state is bind-mounted under `/srv`: `appdata/` (service state, backed up), `photos/` (Immich library, backed up), `shares/` (scans + documents mirror, backed up), `media/` (expendable; NVMe for now, optionally a USB HDD mount)
 - secrets live only in the gitignored `.env`; `.env.example` documents every variable
 - per-domain files over per-service folders: services in a domain share volumes and context, and 5 files navigate better than 12 folders
 
 ## Hardware
 
-Intel N150 NUC-like PC with 16 GB of RAM & 2 TB of NVMe storage in local LAN/WLAN network. Zigbee adapter is present.
+Intel N150 NUC-like PC with 16 GB of RAM & 2 TB of NVMe storage in local LAN/WLAN network. Zigbee adapter: Sonoff Zigbee 3.0 USB Dongle Plus, P-variant (CC2652P — `zstack` driver in Zigbee2MQTT).
 Existing Nextcloud hosted on Hetzner.
 
 Brother printer/scanner combo, which can scan to SMB
@@ -60,7 +62,7 @@ additional ESP32-based audio streamer in the master bedroom
 
 Currently, I have a Raspberry Pi running Home Assistant with a rather neglected configuration, so it makes sense to start from scratch.
 
-Additionally, approx. 500 GB of photos and videos on a Hetzner Nextcloud.
+Additionally, approx. 500 GB of photos and videos, formerly on a Hetzner Nextcloud — imported into Immich in September 2026 (see Photos below); the Nextcloud copy has been retired.
 
 ## Backup and Configuration
 
@@ -77,9 +79,14 @@ Proposal
 
 ## Local Storage Definitions
 
-- large, expendable content storage (videos, music, downloads) can be spilled to larger external USB HDD
+- large, expendable content storage (videos, music, downloads) lives under `/srv/media` — on the NVMe for now, optionally spilled to a larger external USB HDD later (pure mountpoint swap, no config change)
 
 ## Services
+
+### Dashboard
+
+- landing page at `http://<host>/` linking every hosted service with a one-line description — the family-facing entry point
+- a single self-contained `index.html` served by nginx; links are built from the hostname the page is opened under, so it works via LAN name, IP, or WireGuard without configuration
 
 ### Document Scan and Access
 
@@ -101,11 +108,12 @@ shutter control via Shelly 2PM
 - library lives on the NVMe and is included in the backup
 - storage template `{{y}}/{{MM}}/{{filename}}` (enable before bulk import) keeps the existing `{year}/{month}` folder layout on disk
 - a shared "family" account owns the migrated archive; parents access it via partner sharing, their phone uploads go to their personal accounts
+- migration (done 2026-09): the Nextcloud folder was shared to the `family` WebDAV account, cloned with rclone via the jobs container into a staging dir on `/srv/media`, verified with `rclone check`, then uploaded with [immich-go](https://github.com/simulot/immich-go) (deduplicating, storage template enabled beforehand); staging dir and the Nextcloud share were removed afterwards
 
 #### Photo sync to Nextcloud
 
 - purpose: everywhere-access folder view of the archive in Nextcloud, not backup (backup is restic → B2)
-- scheduled one-way `rclone sync` of the family account's library tree to Nextcloud via WebDAV, followed by the Healthchecks.io ping
+- scheduled one-way `rclone sync` of the Immich library tree to Nextcloud via WebDAV, followed by the Healthchecks.io ping (currently syncs the whole library; narrowing it to the family account's subtree is an open TODO in `stacks/jobs/crontab`)
 - strictly one-way: Immich owns the library tree, the Nextcloud folder is read-only — edits/moves there do not flow back and are overwritten
 
 ### Audio Serving
@@ -119,8 +127,8 @@ additionally ~100 GB of audio collection
 
 - Jellyfin serves the video library (serving only, no downloading)
 - Sonarr manages series and hands downloads to SABnzbd (Usenet; requires a paid Usenet provider and an indexer account)
-- video library lives on the external USB HDD, explicitly not backed up
-- Samba shares: scans (rw, also the scanner's SMB target) and documents mirror (ro) — video is served by Jellyfin only
+- video library lives under `/srv/media`, explicitly not backed up
+- Samba shares: scans (rw, also the scanner's SMB target), documents mirror (ro), video and music (rw, for filling/managing the collections — playback goes through Jellyfin / Music Assistant)
 
 ### User management
 

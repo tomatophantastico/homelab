@@ -27,9 +27,10 @@ services:
     environment:
       TZ: ${TZ}
       ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
-    # TODO: uncomment once the adapter's stable device path is known
-    # devices:
-    #   - /dev/serial/by-id/<zigbee-adapter>:/dev/ttyACM0
+      ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyACM0 # matches the devices: mapping below
+      ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: zstack # Sonoff Dongle-P (CC2652P); an E-variant would need ember
+    devices:
+      - ${ZIGBEE_ADAPTER:?set ZIGBEE_ADAPTER in .env (ls /dev/serial/by-id/)}:/dev/ttyACM0
 
   music-assistant:
     image: ghcr.io/music-assistant/server:latest

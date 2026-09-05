@@ -2,8 +2,9 @@ services:
   samba:
     image: ghcr.io/servercontainers/samba:latest
     restart: unless-stopped
-    ports:
-      - "445:445"
+    # host network so the built-in wsdd2 (Windows discovery) and avahi (mDNS)
+    # can multicast on the LAN — bridge networking would silence them
+    network_mode: host
     environment:
       TZ: ${TZ}
       ACCOUNT_family: ${SAMBA_PASSWORD}
@@ -12,6 +13,11 @@ services:
       SAMBA_VOLUME_CONFIG_scans: "[scans]; path=/shares/scans; valid users = family; guest ok = no; read only = no; browseable = yes"
       # nightly Nextcloud mirror, read-only by design
       SAMBA_VOLUME_CONFIG_documents: "[documents]; path=/shares/documents; valid users = family; guest ok = no; read only = yes; browseable = yes"
+      # media drop-off/management (video consumed via Jellyfin, music via Music Assistant)
+      SAMBA_VOLUME_CONFIG_video: "[video]; path=/shares/video; valid users = family; guest ok = no; read only = no; browseable = yes"
+      SAMBA_VOLUME_CONFIG_music: "[music]; path=/shares/music; valid users = family; guest ok = no; read only = no; browseable = yes"
     volumes:
       - ${SHARES_ROOT}/scans:/shares/scans
       - ${SHARES_ROOT}/documents-mirror:/shares/documents
+      - ${MEDIA_ROOT}/video:/shares/video
+      - ${MEDIA_ROOT}/music:/shares/music

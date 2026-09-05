@@ -1,6 +1,7 @@
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+    # pinned deliberately; bump with `task bump-immich` (majors need manual assessment)
+    image: ghcr.io/immich-app/immich-server:v3.1.0
     restart: unless-stopped
     ports:
       - "2283:2283"
@@ -18,7 +19,7 @@ services:
       - immich-postgres
 
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}
+    image: ghcr.io/immich-app/immich-machine-learning:v3.1.0
     restart: unless-stopped
     volumes:
       - ${APPDATA}/immich/model-cache:/cache

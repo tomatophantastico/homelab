@@ -6,3 +6,4 @@ include:
   - stacks/media/compose.yaml
   - stacks/documents/compose.yaml
   - stacks/jobs/compose.yaml
+  - stacks/dashboard/compose.yaml
