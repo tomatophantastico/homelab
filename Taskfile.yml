@@ -1,0 +1,49 @@
+version: '3'
+
+vars:
+  HOST: homelab            # ssh alias from ~/.ssh/config (see INSTALL.md §3)
+  REMOTE_DIR: /opt/homelab
+  IMMICH_COMPOSE: stacks/photos/compose.yaml
+
+tasks:
+  bump-immich:
+    desc: Bump pinned Immich version — minors/patches applied automatically, majors refused for manual assessment
+    cmds:
+      - |
+        set -euo pipefail
+        current=$(sed -nE 's|.*immich-server:(v[0-9.]+).*|\1|p' {{.IMMICH_COMPOSE}})
+        latest=$(curl -fsS https://api.github.com/repos/immich-app/immich/releases/latest | jq -r .tag_name)
+        [ -n "$current" ] || { echo "could not read pinned version from {{.IMMICH_COMPOSE}}"; exit 1; }
+        [ -n "$latest" ] && [ "$latest" != "null" ] || { echo "could not fetch latest release from GitHub"; exit 1; }
+        if [ "$current" = "$latest" ]; then
+          echo "Immich already at latest ($current)"; exit 0
+        fi
+        cur_major=${current#v}; cur_major=${cur_major%%.*}
+        new_major=${latest#v};  new_major=${new_major%%.*}
+        if [ "$cur_major" != "$new_major" ]; then
+          echo "MAJOR upgrade $current -> $latest — NOT applied automatically."
+          echo "Assess breaking changes first: https://github.com/immich-app/immich/releases/tag/$latest"
+          echo "Then pin the new version manually in {{.IMMICH_COMPOSE}}."
+          command -v osascript >/dev/null && osascript -e "display notification \"Immich $current -> $latest needs manual assessment\" with title \"homelab: major upgrade\"" || true
+          exit 1
+        fi
+        sed -E -i.bak "s#(immich-(server|machine-learning)):v[0-9.]+#\1:$latest#g" {{.IMMICH_COMPOSE}}
+        rm -f {{.IMMICH_COMPOSE}}.bak
+        echo "Bumped Immich $current -> $latest:"
+        git --no-pager diff {{.IMMICH_COMPOSE}}
+        echo "Next: git commit, then 'task push-and-start'"
+
+  push-and-start:
+    desc: Rsync the working tree to the server and docker compose up -d --build (pushes to GitHub too when the tree is clean)
+    dir: '{{.ROOT_DIR}}'
+    cmds:
+      - |
+        set -euo pipefail
+        if [ -z "$(git status --porcelain)" ]; then
+          git push
+        else
+          echo "WARNING: working tree is dirty — deploying uncommitted changes."
+          echo "         Commit and push promptly; GitHub is the backup/DR source."
+        fi
+      - rsync -av --delete --exclude '.git' --exclude '.env' --exclude '.DS_Store' ./ {{.HOST}}:{{.REMOTE_DIR}}/
+      - ssh {{.HOST}} 'cd {{.REMOTE_DIR}} && docker compose up -d --build && docker compose ps'

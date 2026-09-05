@@ -13,6 +13,14 @@ services:
     restart: unless-stopped
     ports:
       - "1883:1883" # HA runs on the host network, so the broker port must be published
+    # mosquitto only accepts hashed password files, not env vars — generate the file
+    # from MQTT_PASSWORD at startup ($$ escapes $ from compose interpolation)
+    command: >-
+      sh -c 'mosquitto_passwd -c -b /tmp/mosquitto_passwd homelab "$$MQTT_PASSWORD"
+      && chown mosquitto: /tmp/mosquitto_passwd
+      && exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf'
+    environment:
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ${APPDATA}/mosquitto:/mosquitto/data
@@ -27,8 +35,12 @@ services:
     environment:
       TZ: ${TZ}
       ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
+      ZIGBEE2MQTT_CONFIG_MQTT_USER: homelab
+      ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD: ${MQTT_PASSWORD}
       ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyACM0 # matches the devices: mapping below
       ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: zstack # Sonoff Dongle-P (CC2652P); an E-variant would need ember
+      ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: "true" # onboarding may write frontend.enabled=false; force the UI on
+      ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED: "true" # publish HA MQTT-discovery messages
     devices:
       - ${ZIGBEE_ADAPTER:?set ZIGBEE_ADAPTER in .env (ls /dev/serial/by-id/)}:/dev/ttyACM0
 

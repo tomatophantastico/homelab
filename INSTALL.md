@@ -14,6 +14,7 @@ From blank NUC to running homelab. See README.md for the design rationale.
 | restic repository password | choose one — **store a copy in a password manager outside the homelab; losing it means losing the entire backup** | `.env` |
 | Immich DB password | choose one | `.env` |
 | Samba `family` password | choose one (also entered on the scanner) | `.env` |
+| MQTT password (user `homelab`) | choose one (also entered in HA's MQTT integration) | `.env` |
 | Timezone / UID / GID | e.g. `Europe/Berlin`, `id -u`, `id -g` | `.env` (`TZ`, `PUID`, `PGID`) |
 | USB HDD UUID (optional, only if using one) | `blkid` after plugging in | `/etc/fstab` (step 4) |
 | Usenet provider + indexer credentials | your provider/indexer accounts | SABnzbd/Sonarr web UIs (section 4) |
