@@ -10,6 +10,31 @@ apt-get install -y curl ca-certificates git rsync unattended-upgrades
 # docker engine + compose plugin
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
 
+# The primary NIC is `allow-hotplug`, so it is configured by an async ifup@<if>.service that
+# network-online.target does NOT wait for. After the 2026-09-20 power cut docker started ~6s
+# before the NIC had carrier and baked an empty /etc/resolv.conf into all 11 containers
+# ("DNS resolver has no external nameservers") — Home Assistant had no DNS for 50 minutes.
+# Gate docker on a real nameserver existing. The leading "-" plus timeout mean this can never
+# block boot: worst case it gives up after 60s and docker starts anyway.
+install -d /etc/systemd/system/docker.service.d
+cat > /etc/systemd/system/docker.service.d/wait-for-dns.conf <<'EOF'
+[Service]
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until grep -qs ^nameserver /etc/resolv.conf; do sleep 1; done'
+EOF
+
+# Belt and braces: pin container DNS to the LAN router with a public fallback, so containers
+# keep resolving even if the host file is late or the router's resolver is briefly down.
+# Validated before it is left in place — an invalid daemon.json stops dockerd from starting.
+gw=$(ip route show default | awk '{print $3; exit}')
+install -d /etc/docker
+cat > /etc/docker/daemon.json <<EOF
+{
+  "dns": ["${gw:-192.168.178.1}", "9.9.9.9"]
+}
+EOF
+dockerd --validate --config-file /etc/docker/daemon.json
+systemctl daemon-reload
+
 # let the invoking user run docker without sudo (applies from next login)
 [ -n "${SUDO_USER:-}" ] && usermod -aG docker "$SUDO_USER"
 

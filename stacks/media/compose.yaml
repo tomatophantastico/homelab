@@ -25,6 +25,20 @@ services:
       # one mount covering video/ and downloads/ so imports are hardlinks, not copies
       - ${MEDIA_ROOT}:/media
 
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    restart: unless-stopped
+    ports:
+      - "7878:7878"
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/radarr:/config
+      # same mount as sonarr so imports are hardlinks; movie library is /media/video/movies
+      - ${MEDIA_ROOT}:/media
+
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
     restart: unless-stopped

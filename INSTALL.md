@@ -17,7 +17,7 @@ From blank NUC to running homelab. See README.md for the design rationale.
 | MQTT password (user `homelab`) | choose one (also entered in HA's MQTT integration) | `.env` |
 | Timezone / UID / GID | e.g. `Europe/Berlin`, `id -u`, `id -g` | `.env` (`TZ`, `PUID`, `PGID`) |
 | USB HDD UUID (optional, only if using one) | `blkid` after plugging in | `/etc/fstab` (step 4) |
-| Usenet provider + indexer credentials | your provider/indexer accounts | SABnzbd/Sonarr web UIs (section 4) |
+| Usenet provider + indexer credentials | your provider/indexer accounts | SABnzbd/Sonarr/Radarr web UIs (section 4) |
 
 ## 2. Install steps
 
@@ -89,6 +89,7 @@ In this order:
 - **Jellyfin** (`http://<host>:8096`): create libraries from `/media`; enable QuickSync hardware transcoding. Create a user per family member; put adults-only content in a separate library restricted via per-user library access, with a PIN/password on the adult accounts.
 - **SABnzbd** (`http://<host>:8085`): Usenet provider credentials; download dir `/media/downloads`.
 - **Sonarr** (`http://<host>:8989`): indexer credentials, SABnzbd as download client, library `/media/video`.
+- **Radarr** (`http://<host>:7878`): indexer credentials, SABnzbd as download client, library `/media/video/movies`.
 - **Scanner**: set scan-to-SMB target to `\\<host>\scans`, user `family`.
 - **Healthchecks.io**: set schedule (daily) and grace period on the three checks so a missed run actually alerts.
 

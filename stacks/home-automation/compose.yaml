@@ -14,9 +14,12 @@ services:
     ports:
       - "1883:1883" # HA runs on the host network, so the broker port must be published
     # mosquitto only accepts hashed password files, not env vars — generate the file
-    # from MQTT_PASSWORD at startup ($$ escapes $ from compose interpolation)
+    # from MQTT_PASSWORD at startup ($$ escapes $ from compose interpolation).
+    # rm first: the container's writable layer survives a restart, and `mosquitto_passwd -c`
+    # refuses to overwrite an existing file — without this the broker crash-loops after a reboot.
     command: >-
-      sh -c 'mosquitto_passwd -c -b /tmp/mosquitto_passwd homelab "$$MQTT_PASSWORD"
+      sh -c 'rm -f /tmp/mosquitto_passwd
+      && mosquitto_passwd -c -b /tmp/mosquitto_passwd homelab "$$MQTT_PASSWORD"
       && chown mosquitto: /tmp/mosquitto_passwd
       && exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf'
     environment:

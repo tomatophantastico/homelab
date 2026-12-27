@@ -28,7 +28,7 @@ bootstrap/setup.sh      # host bootstrap: docker, unattended-upgrades, data dirs
 stacks/
   home-automation/      # Home Assistant, Mosquitto, Zigbee2MQTT, Music Assistant
   photos/               # Immich
-  media/                # Jellyfin, Sonarr, SABnzbd
+  media/                # Jellyfin, Sonarr, Radarr, SABnzbd
   documents/            # Samba (scans share, documents mirror)
   jobs/                 # supercronic container: rclone syncs, restic backup
   dashboard/            # static landing page linking all services
@@ -126,7 +126,7 @@ additionally ~100 GB of audio collection
 ### Media Downloading/Serving
 
 - Jellyfin serves the video library (serving only, no downloading)
-- Sonarr manages series and hands downloads to SABnzbd (Usenet; requires a paid Usenet provider and an indexer account)
+- Sonarr manages series and Radarr manages movies; both hand downloads to SABnzbd (Usenet; requires a paid Usenet provider and an indexer account)
 - video library lives under `/srv/media`, explicitly not backed up
 - Samba shares: scans (rw, also the scanner's SMB target), documents mirror (ro), video and music (rw, for filling/managing the collections — playback goes through Jellyfin / Music Assistant)
 
