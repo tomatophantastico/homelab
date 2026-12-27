@@ -33,6 +33,17 @@ tasks:
         git --no-pager diff {{.IMMICH_COMPOSE}}
         echo "Next: git commit, then 'task push-and-start'"
 
+  update:
+    desc: "Pull newer images for the named services and recreate them: task update -- sonarr sabnzbd"
+    # `up -d --build` in push-and-start never re-pulls a floating tag (:latest, :2, :stable),
+    # so images only refresh through this task. Service names are required: a bare
+    # `docker compose pull` would also move jellyfin and radarr across major versions.
+    cmds:
+      - |
+        set -euo pipefail
+        [ -n "{{.CLI_ARGS}}" ] || { echo "name the services: task update -- <service> [<service>...]"; exit 1; }
+        ssh {{.HOST}} 'cd {{.REMOTE_DIR}} && docker compose pull {{.CLI_ARGS}} && docker compose up -d {{.CLI_ARGS}} && docker compose ps'
+
   push-and-start:
     desc: Rsync the working tree to the server and docker compose up -d --build (pushes to GitHub too when the tree is clean)
     dir: '{{.ROOT_DIR}}'
